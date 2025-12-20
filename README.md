@@ -5,9 +5,9 @@ Bboss is a good elasticsearch Java rest client. It operates and accesses elastic
 
 JDK requirement: JDK 1.8+
 
-Elasticsearch version requirements: 1.x,2.X,5.X,6.X,8.x,+
+Elasticsearch version requirements: 1.x,2.X,5.X,6.X,8.x,9.x,+
 
-Spring booter 1.x,2.x,+
+Spring booter 1.x,2.x,3.x,+
 
 xxl-job 2.3.0++
 # bboss elasticsearch 数据导入工具xx job定时任务调度demo
