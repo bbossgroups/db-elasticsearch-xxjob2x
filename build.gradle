@@ -145,11 +145,12 @@ configure(allprojects) { project ->
 
         )
         api  (
-                [group: 'com.xuxueli', name: 'xxl-job-core', version: '2.4.1', transitive: true]
+                [group: 'com.xuxueli', name: 'xxl-job-core', version: '3.3.2', transitive: true]
 
         )
                 {
                     exclude group: 'org.codehaus.groovy', module: 'groovy'
+                    exclude group: 'org.slf4j', module: 'slf4j-api'
                 }
 //		api 'com.xuxueli:xxl-job-core:2.4.1'
 //		api 'org.apache-extras.beanshell:bsh:2.0b6'

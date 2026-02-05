@@ -101,6 +101,17 @@ public class XXJobES2DBImportTask extends AbstractXXLJobHandler {
 			 */
 			ElasticsearchInputConfig elasticsearchInputConfig = new ElasticsearchInputConfig();
 			elasticsearchInputConfig
+                    .addSourceElasticsearch("elasticsearch.serverNames","default")
+                    .addElasticsearchProperty("default.elasticsearch.rest.hostNames","192.168.137.1:9200")
+                    .addElasticsearchProperty("default.elasticsearch.showTemplate","true")
+                    .addElasticsearchProperty("default.elasticUser","elastic")
+                    .addElasticsearchProperty("default.elasticPassword","changeme")
+                    .addElasticsearchProperty("default.elasticsearch.failAllContinue","true")
+                    .addElasticsearchProperty("default.http.timeoutSocket","60000")
+                    .addElasticsearchProperty("default.http.timeoutConnection","40000")
+                    .addElasticsearchProperty("default.http.connectionRequestTimeout","70000")
+                    .addElasticsearchProperty("default.http.maxTotal","200")
+                    .addElasticsearchProperty("default.http.defaultMaxPerRoute","100")
 					.setDslFile("dsl2ndSqlFile.xml")
 					.setDslName("scrollSliceQuery")
 					.setScrollLiveTime("10m")
