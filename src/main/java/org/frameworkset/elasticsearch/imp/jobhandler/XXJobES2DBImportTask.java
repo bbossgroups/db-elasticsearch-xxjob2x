@@ -26,9 +26,8 @@ import org.frameworkset.tran.context.Context;
 import org.frameworkset.tran.metrics.TaskMetrics;
 import org.frameworkset.tran.plugin.db.output.DBOutputConfig;
 import org.frameworkset.tran.plugin.es.input.ElasticsearchInputConfig;
-import org.frameworkset.tran.schedule.ExternalScheduler;
 import org.frameworkset.tran.schedule.ImportIncreamentConfig;
-import org.frameworkset.tran.schedule.xxjob.AbstractXXLJobHandler;
+import org.frameworkset.tran.schedule.xxjob.AbstractXXLJobHandlerV2;
 import org.frameworkset.tran.task.TaskCommand;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -45,123 +44,122 @@ import java.util.Date;
  * @author biaoping.yin
  * @version 1.0
  */
-public class XXJobES2DBImportTask extends AbstractXXLJobHandler {
+public class XXJobES2DBImportTask extends AbstractXXLJobHandlerV2 {
 	private static Logger logger = LoggerFactory.getLogger(XXJobES2DBImportTask.class);
-	public void init(){
-		// 可参考Sample示例执行器中的示例任务"ShardingJobHandler"了解试用
+	 
 
-		externalScheduler = new ExternalScheduler();
-		externalScheduler.dataStream((Object params)->{
-			// 分片参数
-			int shardIndex = XxlJobHelper.getShardIndex();
-			int shardTotal = XxlJobHelper.getShardTotal();
+    @Override
+    public ImportBuilder builderImportBuilder(Object params){
+        // 分片参数
+        int shardIndex = XxlJobHelper.getShardIndex();
+        int shardTotal = XxlJobHelper.getShardTotal();
 
-			logger.info("分片参数：当前分片序号 = {}, 总分片数 = {}", shardIndex, shardTotal);
+        logger.info("分片参数：当前分片序号 = {}, 总分片数 = {}", shardIndex, shardTotal);
 
-			logger.info("params:>>>>>>>>>>>>>>>>>>>" + params);
-			ImportBuilder importBuilder = new ImportBuilder();
-			importBuilder.setBatchSize(2).setFetchSize(10);
-			importBuilder.addFieldMapping("operModule","OPER_MODULE");
-			importBuilder.addFieldMapping("logContent","LOG_CONTENT");
-			importBuilder.addFieldMapping("logOperuser","LOG_OPERUSER");
+        logger.info("params:>>>>>>>>>>>>>>>>>>>" + params);
+        ImportBuilder importBuilder = new ImportBuilder();
+        importBuilder.setBatchSize(2).setFetchSize(10);
+        importBuilder.addFieldMapping("operModule","OPER_MODULE");
+        importBuilder.addFieldMapping("logContent","LOG_CONTENT");
+        importBuilder.addFieldMapping("logOperuser","LOG_OPERUSER");
 
-			//指定导入数据的sql语句，必填项，可以设置自己的提取逻辑，
-			// 设置增量变量log_id，增量变量名称#[log_id]可以多次出现在sql语句的不同位置中，例如：
-			// select * from td_sm_log where log_id > #[log_id] and parent_id = #[log_id]
-			// 需要设置setLastValueColumn信息log_id，
-			// 通过setLastValueType方法告诉工具增量字段的类型，默认是数字类型
-			//指定将es文档数据同步到数据库的sql语句名称，配置在dsl2ndSqlFile.xml中
+        //指定导入数据的sql语句，必填项，可以设置自己的提取逻辑，
+        // 设置增量变量log_id，增量变量名称#[log_id]可以多次出现在sql语句的不同位置中，例如：
+        // select * from td_sm_log where log_id > #[log_id] and parent_id = #[log_id]
+        // 需要设置setLastValueColumn信息log_id，
+        // 通过setLastValueType方法告诉工具增量字段的类型，默认是数字类型
+        //指定将es文档数据同步到数据库的sql语句名称，配置在dsl2ndSqlFile.xml中
 
-			DBOutputConfig dbOutputConfig = new DBOutputConfig();
-			dbOutputConfig
-					.setSqlFilepath("dsl2ndSqlFile.xml")
+        DBOutputConfig dbOutputConfig = new DBOutputConfig();
+        dbOutputConfig
+                .setSqlFilepath("dsl2ndSqlFile.xml")
 
-					.setDbName("test");//指定目标数据库，在application.properties文件中配置
+                .setDbName("test");//指定目标数据库，在application.properties文件中配置
 //				.setDbDriver("com.mysql.cj.jdbc.Driver") //数据库驱动程序，必须导入相关数据库的驱动jar包
 //				.setDbUrl("jdbc:mysql://localhost:3306/bboss?useCursorFetch=true") //通过useCursorFetch=true启用mysql的游标fetch机制，否则会有严重的性能隐患，useCursorFetch必须和jdbcFetchSize参数配合使用，否则不会生效
 //				.setDbUser("root")
 //				.setDbPassword("123456")
 //				.setValidateSQL("select 1")
 //				.setUsePool(true)//是否使用连接池
-			dbOutputConfig.setInsertSqlName("insertSQLnew")//指定新增的sql语句名称，在配置文件中配置：sql-dbtran.xml
+        dbOutputConfig.setInsertSqlName("insertSQLnew")//指定新增的sql语句名称，在配置文件中配置：sql-dbtran.xml
 //				.setUpdateSqlName("updateSql")//指定修改的sql语句名称，在配置文件中配置：sql-dbtran.xml
 //				.setDeleteSqlName("deleteSql")//指定删除的sql语句名称，在配置文件中配置：sql-dbtran.xml
-			/**
-			 * 是否在批处理时，将insert、update、delete记录分组排序
-			 * true：分组排序，先执行insert、在执行update、最后执行delete操作
-			 * false：按照原始顺序执行db操作，默认值false
-			 * @param optimize
-			 * @return
-			 */
+        /**
+         * 是否在批处理时，将insert、update、delete记录分组排序
+         * true：分组排序，先执行insert、在执行update、最后执行delete操作
+         * false：按照原始顺序执行db操作，默认值false
+         * @param optimize
+         * @return
+         */
 //				.setOptimize(true);//指定查询源库的sql语句，在配置文件中配置：sql-dbtran.xml
-			;
-			importBuilder.setOutputConfig(dbOutputConfig);
-			/**
-			 * es相关配置
-			 */
-			ElasticsearchInputConfig elasticsearchInputConfig = new ElasticsearchInputConfig();
-			elasticsearchInputConfig
-                    .addSourceElasticsearch("elasticsearch.serverNames","default")
-                    .addElasticsearchProperty("default.elasticsearch.rest.hostNames","192.168.137.1:9200")
-                    .addElasticsearchProperty("default.elasticsearch.showTemplate","true")
-                    .addElasticsearchProperty("default.elasticUser","elastic")
-                    .addElasticsearchProperty("default.elasticPassword","changeme")
-                    .addElasticsearchProperty("default.elasticsearch.failAllContinue","true")
-                    .addElasticsearchProperty("default.http.timeoutSocket","60000")
-                    .addElasticsearchProperty("default.http.timeoutConnection","40000")
-                    .addElasticsearchProperty("default.http.connectionRequestTimeout","70000")
-                    .addElasticsearchProperty("default.http.maxTotal","200")
-                    .addElasticsearchProperty("default.http.defaultMaxPerRoute","100")
-					.setDslFile("dsl2ndSqlFile.xml")
-					.setDslName("scrollSliceQuery")
-					.setScrollLiveTime("10m")
-					.setSliceQuery(true)
-					.setSliceSize(5)
-					.setQueryUrl("dbdemo/_search");
+        ;
+        importBuilder.setOutputConfig(dbOutputConfig);
+        /**
+         * es相关配置
+         */
+        ElasticsearchInputConfig elasticsearchInputConfig = new ElasticsearchInputConfig();
+        elasticsearchInputConfig
+                .addSourceElasticsearch("elasticsearch.serverNames","default")
+                .addElasticsearchProperty("default.elasticsearch.rest.hostNames","192.168.137.1:9200")
+                .addElasticsearchProperty("default.elasticsearch.showTemplate","true")
+                .addElasticsearchProperty("default.elasticUser","elastic")
+                .addElasticsearchProperty("default.elasticPassword","changeme")
+                .addElasticsearchProperty("default.elasticsearch.failAllContinue","true")
+                .addElasticsearchProperty("default.http.timeoutSocket","60000")
+                .addElasticsearchProperty("default.http.timeoutConnection","40000")
+                .addElasticsearchProperty("default.http.connectionRequestTimeout","70000")
+                .addElasticsearchProperty("default.http.maxTotal","200")
+                .addElasticsearchProperty("default.http.defaultMaxPerRoute","100")
+                .setDslFile("dsl2ndSqlFile.xml")
+                .setDslName("scrollSliceQuery")
+                .setScrollLiveTime("10m")
+                .setSliceQuery(true)
+                .setSliceSize(5)
+                .setQueryUrl("dbdemo/_search");
 
 //				//添加dsl中需要用到的参数及参数值
-			importBuilder.setInputConfig(elasticsearchInputConfig)
-					.addParam("fullImport",true) //设置全量导入，控制dsl中的检索条件
-					.addParam("var1","v1")
-					.addParam("var2","v2")
-					.addParam("var3","v3");
+        importBuilder.setInputConfig(elasticsearchInputConfig)
+                .addParam("fullImport",true) //设置全量导入，控制dsl中的检索条件
+                .addParam("var1","v1")
+                .addParam("var2","v2")
+                .addParam("var3","v3");
 
 
-			importBuilder.setExportResultHandler(new ExportResultHandler() {
-				@Override
-				public void success(TaskCommand taskCommand, Object result) {
-					System.out.println("success");
-					TaskMetrics taskMetrics = taskCommand.getTaskMetrics();
-					logger.info(taskMetrics.toString());
-				}
+        importBuilder.setExportResultHandler(new ExportResultHandler() {
+            @Override
+            public void success(TaskCommand taskCommand, Object result) {
+                System.out.println("success");
+                TaskMetrics taskMetrics = taskCommand.getTaskMetrics();
+                logger.info(taskMetrics.toString());
+            }
 
-				@Override
-				public void error(TaskCommand taskCommand, Object result) {
-					System.out.println("error");
-					TaskMetrics taskMetrics = taskCommand.getTaskMetrics();
-					logger.info(taskMetrics.toString());
-				}
+            @Override
+            public void error(TaskCommand taskCommand, Object result) {
+                System.out.println("error");
+                TaskMetrics taskMetrics = taskCommand.getTaskMetrics();
+                logger.info(taskMetrics.toString());
+            }
 
-				@Override
-				public void exception(TaskCommand taskCommand, Throwable exception) {
-					System.out.println("exception");
-					TaskMetrics taskMetrics = taskCommand.getTaskMetrics();
-					logger.info(taskMetrics.toString());
-				}
+            @Override
+            public void exception(TaskCommand taskCommand, Throwable exception) {
+                System.out.println("exception");
+                TaskMetrics taskMetrics = taskCommand.getTaskMetrics();
+                logger.info(taskMetrics.toString());
+            }
 
-			});
+        });
 //		//设置任务执行拦截器结束，可以添加多个
-			//增量配置开始
-			importBuilder.setLastValueColumn("logId");//手动指定数字增量查询字段，默认采用上面设置的sql语句中的增量变量名称作为增量查询字段的名称，指定以后就用指定的字段
-			importBuilder.setFromFirst(true);//setFromfirst(false)，如果作业停了，作业重启后从上次截止位置开始采集数据，
-			//setFromfirst(true) 如果作业停了，作业重启后，重新开始采集数据
-			importBuilder.setLastValueStorePath("es2dbdemo_import");//记录上次采集的增量字段值的文件路径，作为下次增量（或者重启后）采集数据的起点，不同的任务这个路径要不一样
+        //增量配置开始
+        importBuilder.setLastValueColumn("logId");//手动指定数字增量查询字段，默认采用上面设置的sql语句中的增量变量名称作为增量查询字段的名称，指定以后就用指定的字段
+        importBuilder.setFromFirst(true);//setFromfirst(false)，如果作业停了，作业重启后从上次截止位置开始采集数据，
+        //setFromfirst(true) 如果作业停了，作业重启后，重新开始采集数据
+        importBuilder.setLastValueStorePath("es2dbdemo_import");//记录上次采集的增量字段值的文件路径，作为下次增量（或者重启后）采集数据的起点，不同的任务这个路径要不一样
 //		importBuilder.setLastValueStoreTableName("logs");//记录上次采集的增量字段值的表，可以不指定，采用默认表名increament_tab
-			importBuilder.setLastValueType(ImportIncreamentConfig.NUMBER_TYPE);//如果没有指定增量查询字段名称，则需要指定字段类型：ImportIncreamentConfig.NUMBER_TYPE 数字类型
-			// 或者ImportIncreamentConfig.TIMESTAMP_TYPE 日期类型
-			//增量配置结束
+        importBuilder.setLastValueType(ImportIncreamentConfig.NUMBER_TYPE);//如果没有指定增量查询字段名称，则需要指定字段类型：ImportIncreamentConfig.NUMBER_TYPE 数字类型
+        // 或者ImportIncreamentConfig.TIMESTAMP_TYPE 日期类型
+        //增量配置结束
 
-			//映射和转换配置开始
+        //映射和转换配置开始
 //		/**
 //		 * db-es mapping 表字段名称到es 文档字段的映射：比如document_id -> docId
 //		 * 可以配置mapping，也可以不配置，默认基于java 驼峰规则进行db field-es field的映射和转换
@@ -183,77 +181,77 @@ public class XXJobES2DBImportTask extends AbstractXXLJobHandler {
 //		testObject.setId("testid");
 //		testObject.setName("jackson");
 //		importBuilder.addFieldValue("testObject",testObject);
-			importBuilder.addFieldValue("author","作者");
+        importBuilder.addFieldValue("author","作者");
 //		final AtomicInteger s = new AtomicInteger(0);
-			/**
-			 * 重新设置es数据结构
-			 */
-			importBuilder.setDataRefactor(new DataRefactor() {
-				public void refactor(Context context) throws Exception  {
-					//可以根据条件定义是否丢弃当前记录
-					//context.setDrop(true);return;
+        /**
+         * 重新设置es数据结构
+         */
+        importBuilder.setDataRefactor(new DataRefactor() {
+            public void refactor(Context context) throws Exception  {
+                //可以根据条件定义是否丢弃当前记录
+                //context.setDrop(true);return;
 //				if(s.incrementAndGet() % 2 == 0) {
 //					context.setDrop(true);
 //					return;
 //				}
 
 
-					context.addFieldValue("author","duoduo");
-					context.addFieldValue("title","解放");
-					context.addFieldValue("subtitle","小康");
-					context.addFieldValue("collecttime",new Date());//
+                context.addFieldValue("author","duoduo");
+                context.addFieldValue("title","解放");
+                context.addFieldValue("subtitle","小康");
+                context.addFieldValue("collecttime",new Date());//
 
 //				context.addIgnoreFieldMapping("title");
-					//上述三个属性已经放置到docInfo中，如果无需再放置到索引文档中，可以忽略掉这些属性
+                //上述三个属性已经放置到docInfo中，如果无需再放置到索引文档中，可以忽略掉这些属性
 //				context.addIgnoreFieldMapping("author");
 
 //				//修改字段名称title为新名称newTitle，并且修改字段的值
 //				context.newName2ndData("title","newTitle",(String)context.getValue("title")+" append new Value");
-					context.addIgnoreFieldMapping("subtitle");
-					/**
-					 * 获取ip对应的运营商和区域信息
-					 */
-					IpInfo ipInfo = context.getIpInfoByIp("113.12.192.230");
-					if(ipInfo != null)
-						context.addFieldValue("ipinfo", SimpleStringUtil.object2json(ipInfo));
-					else{
-						context.addFieldValue("ipinfo", "");
-					}
-					DateFormat dateFormat = SerialUtil.getDateFormateMeta().toDateFormat();
-					Date optime = context.getDateValue("logOpertime",dateFormat);
-					context.addFieldValue("logOpertime",optime);
-					context.addFieldValue("collecttime",new Date());
-					/**
-					 //关联查询数据,单值查询
-					 Map headdata = SQLExecutor.queryObjectWithDBName(Map.class,"test",
-					 "select * from head where billid = ? and othercondition= ?",
-					 context.getIntegerValue("billid"),"otherconditionvalue");//多个条件用逗号分隔追加
-					 //将headdata中的数据,调用addFieldValue方法将数据加入当前es文档，具体如何构建文档数据结构根据需求定
-					 context.addFieldValue("headdata",headdata);
-					 //关联查询数据,多值查询
-					 List<Map> facedatas = SQLExecutor.queryListWithDBName(Map.class,"test",
-					 "select * from facedata where billid = ?",
-					 context.getIntegerValue("billid"));
-					 //将facedatas中的数据,调用addFieldValue方法将数据加入当前es文档，具体如何构建文档数据结构根据需求定
-					 context.addFieldValue("facedatas",facedatas);
-					 */
-				}
-			});
-			//映射和转换配置结束
+                context.addIgnoreFieldMapping("subtitle");
+                /**
+                 * 获取ip对应的运营商和区域信息
+                 */
+                IpInfo ipInfo = context.getIpInfoByIp("113.12.192.230");
+                if(ipInfo != null)
+                    context.addFieldValue("ipinfo", SimpleStringUtil.object2json(ipInfo));
+                else{
+                    context.addFieldValue("ipinfo", "");
+                }
+                DateFormat dateFormat = SerialUtil.getDateFormateMeta().toDateFormat();
+                Date optime = context.getDateValue("logOpertime",dateFormat);
+                context.addFieldValue("logOpertime",optime);
+                context.addFieldValue("collecttime",new Date());
+                /**
+                 //关联查询数据,单值查询
+                 Map headdata = SQLExecutor.queryObjectWithDBName(Map.class,"test",
+                 "select * from head where billid = ? and othercondition= ?",
+                 context.getIntegerValue("billid"),"otherconditionvalue");//多个条件用逗号分隔追加
+                 //将headdata中的数据,调用addFieldValue方法将数据加入当前es文档，具体如何构建文档数据结构根据需求定
+                 context.addFieldValue("headdata",headdata);
+                 //关联查询数据,多值查询
+                 List<Map> facedatas = SQLExecutor.queryListWithDBName(Map.class,"test",
+                 "select * from facedata where billid = ?",
+                 context.getIntegerValue("billid"));
+                 //将facedatas中的数据,调用addFieldValue方法将数据加入当前es文档，具体如何构建文档数据结构根据需求定
+                 context.addFieldValue("facedatas",facedatas);
+                 */
+            }
+        });
+        //映射和转换配置结束
 
-			/**
-			 * 内置线程池配置，实现多线程并行数据导入功能，作业完成退出时自动关闭该线程池
-			 */
-			importBuilder.setParallel(true);//设置为多线程并行批量导入,false串行
-			importBuilder.setQueue(10);//设置批量导入线程池等待队列长度
-			importBuilder.setThreadCount(50);//设置批量导入线程池工作线程数量
-			importBuilder.setContinueOnError(true);//任务出现异常，是否继续执行作业：true（默认值）继续执行 false 中断作业执行
-			importBuilder.setPrintTaskLog(true);
+        /**
+         * 内置线程池配置，实现多线程并行数据导入功能，作业完成退出时自动关闭该线程池
+         */
+        importBuilder.setParallel(true);//设置为多线程并行批量导入,false串行
+        importBuilder.setQueue(10);//设置批量导入线程池等待队列长度
+        importBuilder.setThreadCount(50);//设置批量导入线程池工作线程数量
+        importBuilder.setContinueOnError(true);//任务出现异常，是否继续执行作业：true（默认值）继续执行 false 中断作业执行
+        importBuilder.setPrintTaskLog(true);
 
-			return importBuilder;
-		});
-
-	}
+        return importBuilder;
+            
+       
+    }
 
 
 }

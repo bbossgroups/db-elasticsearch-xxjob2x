@@ -182,41 +182,37 @@ public class XXLJobFlowHandlerDemo extends AbstractXXLJobFlowHandler {
         return importBuilder;
     }
     @Override
-    protected JobFlowBuilderFunction buildJobFlowBuilderFunction() {
-        return new JobFlowBuilderFunction(){
+    public JobFlowBuilder buildJobFlowBuilder(Object params) {
+        JobFlowBuilder jobFlowBuilder = new JobFlowBuilder();
+        jobFlowBuilder.setJobFlowName("测试流程")
+                .setJobFlowId("测试id");
 
-            @Override
-            public JobFlowBuilder build(Object params) {
-                JobFlowBuilder jobFlowBuilder = new JobFlowBuilder();
-                jobFlowBuilder.setJobFlowName("测试流程")
-                        .setJobFlowId("测试id");
-
-                /**
-                 * 作为测试用例，所有的作业工作流流程节点共用一个作业定义
-                 */
+        /**
+         * 作为测试用例，所有的作业工作流流程节点共用一个作业定义
+         */
 //        ImportBuilder importBuilder = build();
-                /**
-                 * 1.构建第一个任务节点：单任务节点
-                 */
-                DatatranJobFlowNodeBuilder jobFlowNodeBuilder = new DatatranJobFlowNodeBuilder("1","DatatranJobFlowNode");
-                NodeTrigger nodeTrigger = new NodeTrigger();
-                /**
-                 * boolean evalTriggerScript(JobFlow jobFlow, JobFlowNode jobFlowNode, JobFlowExecuteContext jobFlowExecuteContext) throws Exception
-                 */
+        /**
+         * 1.构建第一个任务节点：单任务节点
+         */
+        DatatranJobFlowNodeBuilder jobFlowNodeBuilder = new DatatranJobFlowNodeBuilder("1","DatatranJobFlowNode");
+        NodeTrigger nodeTrigger = new NodeTrigger();
+        /**
+         * boolean evalTriggerScript(JobFlow jobFlow, JobFlowNode jobFlowNode, JobFlowExecuteContext jobFlowExecuteContext) throws Exception
+         */
 //        nodeTrigger.setTriggerScript("return 0 < 1;");
-                String script = new StringBuilder()
-                        .append("[import]")
-                        .append("//导入脚本中需要引用的java类\r\n")
-                        .append(" import org.frameworkset.tran.jobflow.context.StaticContext; ")
-                        .append("[/import]")
-                        .append("StaticContext staticContext = nodeTriggerContext.getPreJobFlowStaticContext();")
-                        .append("//前序节点执行异常结束，则忽略当前节点执行\r\n")
-                        .append("if(staticContext != null && staticContext.getExecuteException() != null)")
-                        .append("    return false;")
-                        .append("else{")
-                        .append("    return true;")
-                        .append("}").toString();
-                nodeTrigger.setTriggerScript(script);
+        String script = new StringBuilder()
+                .append("[import]")
+                .append("//导入脚本中需要引用的java类\r\n")
+                .append(" import org.frameworkset.tran.jobflow.context.StaticContext; ")
+                .append("[/import]")
+                .append("StaticContext staticContext = nodeTriggerContext.getPreJobFlowStaticContext();")
+                .append("//前序节点执行异常结束，则忽略当前节点执行\r\n")
+                .append("if(staticContext != null && staticContext.getExecuteException() != null)")
+                .append("    return false;")
+                .append("else{")
+                .append("    return true;")
+                .append("}").toString();
+        nodeTrigger.setTriggerScript(script);
 //        
 //        nodeTrigger.setTriggerScriptAPI(new TriggerScriptAPI() {
 //            @Override
@@ -229,83 +225,81 @@ public class XXLJobFlowHandlerDemo extends AbstractXXLJobFlowHandler {
 //                }
 //            }
 //        });
-                /**
-                 * 1.1 为第一个任务节点添加一个带触发器的作业
-                 */
-                jobFlowNodeBuilder.setImportBuilder(buildFile2DB()).setNodeTrigger(nodeTrigger);
-                /**
-                 * 1.2 将第一个节点添加到工作流构建器
-                 */
-                jobFlowBuilder.addJobFlowNode(jobFlowNodeBuilder);
+        /**
+         * 1.1 为第一个任务节点添加一个带触发器的作业
+         */
+        jobFlowNodeBuilder.setImportBuilder(buildFile2DB()).setNodeTrigger(nodeTrigger);
+        /**
+         * 1.2 将第一个节点添加到工作流构建器
+         */
+        jobFlowBuilder.addJobFlowNode(jobFlowNodeBuilder);
 
-                /**
-                 * 2.构建第二个任务节点：并行任务节点
-                 */
-                ParrelJobFlowNodeBuilder parrelJobFlowNodeBuilder = new ParrelJobFlowNodeBuilder("2","ParrelJobFlowNode");
-                NodeTrigger parrelnewNodeTrigger = new NodeTrigger();
-                parrelnewNodeTrigger.setTriggerScriptAPI(new TriggerScriptAPI() {
-                    @Override
-                    public boolean needTrigger(NodeTriggerContext nodeTriggerContext) throws Exception {
-                        return true;
-                    }
-                });
-                parrelJobFlowNodeBuilder.setNodeTrigger(parrelnewNodeTrigger);
-                /**
-                 * 2.1 为第二个并行任务节点添加第一个带触发器的作业任务
-                 */
-                parrelJobFlowNodeBuilder.addJobFlowNodeBuilder(new DatatranJobFlowNodeBuilder("ParrelJobFlowNode-DatatranJobFlowNode-2","ParrelJobFlowNode-DatatranJobFlowNode-2-1")
-                        .setImportBuilder(buildDB2Custom(1))
-                        .setNodeTrigger(nodeTrigger));
-                /**
-                 * 2.2 为第二个并行任务节点添加第二个不带触发器的作业任务
-                 */
-                parrelJobFlowNodeBuilder.addJobFlowNodeBuilder(new DatatranJobFlowNodeBuilder("ParrelJobFlowNode-DatatranJobFlowNode-2","ParrelJobFlowNode-DatatranJobFlowNode-2-2")
-                        .setImportBuilder(buildDB2Custom(2)));
-                /**
-                 * 2.3 为第二个并行任务节点添加第三个串行复杂流程子任务
-                 */
-                SequenceJobFlowNodeBuilder comJobFlowNodeBuilder = new SequenceJobFlowNodeBuilder("ParrelJobFlowNode-2-3","SequenceJobFlowNode");
-                comJobFlowNodeBuilder.addJobFlowNodeBuilder(new DatatranJobFlowNodeBuilder("SequenceJobFlowNode-SequenceJobFlowNode","ParrelJobFlowNode-2-3-1")
-                        .setImportBuilder(buildDB2Custom(3)));
-                comJobFlowNodeBuilder.addJobFlowNodeBuilder(new DatatranJobFlowNodeBuilder("SequenceJobFlowNode-SequenceJobFlowNode","ParrelJobFlowNode-2-3-2")
-                        .setImportBuilder(buildDB2Custom(4)));
-
-                parrelJobFlowNodeBuilder.addJobFlowNodeBuilder(comJobFlowNodeBuilder);
-
-                ParrelJobFlowNodeBuilder subParrelJobFlowNodeBuilder = new ParrelJobFlowNodeBuilder("ParrelJobFlowNode-2-4","ParrelJobFlowNode");
-                subParrelJobFlowNodeBuilder.addJobFlowNodeBuilder(new DatatranJobFlowNodeBuilder("ParrelJobFlowNode-SequenceJobFlowNode","ParrelJobFlowNode-2-4-1")
-                        .setImportBuilder(buildDB2Custom(5)));
-                subParrelJobFlowNodeBuilder.addJobFlowNodeBuilder(new DatatranJobFlowNodeBuilder("ParrelJobFlowNode-SequenceJobFlowNode","ParrelJobFlowNode-2-4-2")
-                        .setImportBuilder(buildDB2Custom(6)));
-                /**
-                 * 2.4 为第二个并行任务节点添加第三个并行行复杂流程子任务
-                 */
-                parrelJobFlowNodeBuilder.addJobFlowNodeBuilder(subParrelJobFlowNodeBuilder);
-
-                /**
-                 * 2.5 将第二个节点添加到工作流中
-                 */
-                jobFlowBuilder.addJobFlowNode(parrelJobFlowNodeBuilder);
-
-                /**
-                 * 3.构建第三个任务节点：单任务节点
-                 */
-                jobFlowNodeBuilder = new DatatranJobFlowNodeBuilder("3","DatatranJobFlowNode");
-                /**
-                 * 1.1 为第一个任务节点添加一个带触发器的作业
-                 */
-                jobFlowNodeBuilder.setImportBuilder(buildDB2Custom(7)).setNodeTrigger(nodeTrigger);
-
-                /**
-                 * 1.2 将第三个节点添加到工作流构建器
-                 */
-                jobFlowBuilder.addJobFlowNode(jobFlowNodeBuilder);
-
-
-
-
-                return jobFlowBuilder;
+        /**
+         * 2.构建第二个任务节点：并行任务节点
+         */
+        ParrelJobFlowNodeBuilder parrelJobFlowNodeBuilder = new ParrelJobFlowNodeBuilder("2","ParrelJobFlowNode");
+        NodeTrigger parrelnewNodeTrigger = new NodeTrigger();
+        parrelnewNodeTrigger.setTriggerScriptAPI(new TriggerScriptAPI() {
+            @Override
+            public boolean needTrigger(NodeTriggerContext nodeTriggerContext) throws Exception {
+                return true;
             }
-        };
+        });
+        parrelJobFlowNodeBuilder.setNodeTrigger(parrelnewNodeTrigger);
+        /**
+         * 2.1 为第二个并行任务节点添加第一个带触发器的作业任务
+         */
+        parrelJobFlowNodeBuilder.addJobFlowNodeBuilder(new DatatranJobFlowNodeBuilder("ParrelJobFlowNode-DatatranJobFlowNode-2","ParrelJobFlowNode-DatatranJobFlowNode-2-1")
+                .setImportBuilder(buildDB2Custom(1))
+                .setNodeTrigger(nodeTrigger));
+        /**
+         * 2.2 为第二个并行任务节点添加第二个不带触发器的作业任务
+         */
+        parrelJobFlowNodeBuilder.addJobFlowNodeBuilder(new DatatranJobFlowNodeBuilder("ParrelJobFlowNode-DatatranJobFlowNode-2","ParrelJobFlowNode-DatatranJobFlowNode-2-2")
+                .setImportBuilder(buildDB2Custom(2)));
+        /**
+         * 2.3 为第二个并行任务节点添加第三个串行复杂流程子任务
+         */
+        SequenceJobFlowNodeBuilder comJobFlowNodeBuilder = new SequenceJobFlowNodeBuilder("ParrelJobFlowNode-2-3","SequenceJobFlowNode");
+        comJobFlowNodeBuilder.addJobFlowNodeBuilder(new DatatranJobFlowNodeBuilder("SequenceJobFlowNode-SequenceJobFlowNode","ParrelJobFlowNode-2-3-1")
+                .setImportBuilder(buildDB2Custom(3)));
+        comJobFlowNodeBuilder.addJobFlowNodeBuilder(new DatatranJobFlowNodeBuilder("SequenceJobFlowNode-SequenceJobFlowNode","ParrelJobFlowNode-2-3-2")
+                .setImportBuilder(buildDB2Custom(4)));
+
+        parrelJobFlowNodeBuilder.addJobFlowNodeBuilder(comJobFlowNodeBuilder);
+
+        ParrelJobFlowNodeBuilder subParrelJobFlowNodeBuilder = new ParrelJobFlowNodeBuilder("ParrelJobFlowNode-2-4","ParrelJobFlowNode");
+        subParrelJobFlowNodeBuilder.addJobFlowNodeBuilder(new DatatranJobFlowNodeBuilder("ParrelJobFlowNode-SequenceJobFlowNode","ParrelJobFlowNode-2-4-1")
+                .setImportBuilder(buildDB2Custom(5)));
+        subParrelJobFlowNodeBuilder.addJobFlowNodeBuilder(new DatatranJobFlowNodeBuilder("ParrelJobFlowNode-SequenceJobFlowNode","ParrelJobFlowNode-2-4-2")
+                .setImportBuilder(buildDB2Custom(6)));
+        /**
+         * 2.4 为第二个并行任务节点添加第三个并行行复杂流程子任务
+         */
+        parrelJobFlowNodeBuilder.addJobFlowNodeBuilder(subParrelJobFlowNodeBuilder);
+
+        /**
+         * 2.5 将第二个节点添加到工作流中
+         */
+        jobFlowBuilder.addJobFlowNode(parrelJobFlowNodeBuilder);
+
+        /**
+         * 3.构建第三个任务节点：单任务节点
+         */
+        jobFlowNodeBuilder = new DatatranJobFlowNodeBuilder("3","DatatranJobFlowNode");
+        /**
+         * 1.1 为第一个任务节点添加一个带触发器的作业
+         */
+        jobFlowNodeBuilder.setImportBuilder(buildDB2Custom(7)).setNodeTrigger(nodeTrigger);
+
+        /**
+         * 1.2 将第三个节点添加到工作流构建器
+         */
+        jobFlowBuilder.addJobFlowNode(jobFlowNodeBuilder);
+
+
+
+
+        return jobFlowBuilder;
     }
 }

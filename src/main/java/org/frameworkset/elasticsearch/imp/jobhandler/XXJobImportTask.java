@@ -39,11 +39,10 @@ import org.slf4j.LoggerFactory;
  */
 public class XXJobImportTask extends AbstractXXLJobHandlerV2 {
 	private static Logger logger = LoggerFactory.getLogger(XXJobImportTask.class);
-	
+
 
     @Override
-    protected DataStreamBuilder buildDataStreamBuilder() {
-        return params -> {
+    public ImportBuilder builderImportBuilder(Object params){
             ImportBuilder importBuilder = new ImportBuilder();
        
 
@@ -183,7 +182,7 @@ public class XXJobImportTask extends AbstractXXLJobHandlerV2 {
              * 执行数据库表数据导入es操作
              */
             return importBuilder;
-        };
+        
     }
 
 
